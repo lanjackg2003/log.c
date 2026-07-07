@@ -166,3 +166,40 @@ void log_log(int level, const char *file, int line, const char *fmt, ...) {
 
   unlock();
 }
+
+
+void log_vlog(int level, const char *file, int line, const char *fmt, va_list args) {
+  log_Event ev = {
+    .fmt   = fmt,
+    .file  = file,
+    .line  = line,
+    .level = level,
+  };
+
+  lock();
+
+  if (!L.quiet && level >= L.level) {
+    init_event(&ev, stderr);
+    va_list ap;
+    va_copy(ap, args);
+    va_copy(ev.ap, ap);
+    stdout_callback(&ev);
+    va_end(ev.ap);
+    va_end(ap);
+  }
+
+  for (int i = 0; i < MAX_CALLBACKS && L.callbacks[i].fn; i++) {
+    Callback *cb = &L.callbacks[i];
+    if (level >= cb->level) {
+      init_event(&ev, cb->udata);
+      va_list ap;
+      va_copy(ap, args);
+      va_copy(ev.ap, ap);
+      cb->fn(&ev);
+      va_end(ev.ap);
+      va_end(ap);
+    }
+  }
+
+  unlock();
+}
